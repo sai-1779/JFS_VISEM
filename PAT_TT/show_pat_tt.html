@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Faculty & Batch Wise Timetable</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+        }
+        table {
+            width: 80%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid black;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background: lightblue;
+        }
+        .title {
+            font-size: 20px;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        .section-title {
+            font-size: 23px;
+            font-weight: bold;
+            margin-top: 30px;
+        }
+        .divider {
+            height: 2px;
+            background: black;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Upload Timetable CSV</h2>
+<input type="file" id="csvFile" accept=".csv">
+
+<h3 class="section-title">Faculty Wise Timetable</h3>
+<select id="facultySelect">
+    <option value="ALL">All Faculty</option>
+</select>
+
+<div id="facultyTables"></div>
+
+<div class="divider"></div>
+
+<h3 class="section-title">Batch Wise Timetable</h3>
+<select id="batchSelect">
+    <option value="ALL">All Batches</option>
+</select>
+
+<div id="batchTables"></div>
+
+<script>
+let facultyTT = {};
+let batchTT = {};
+let faculties = new Set();
+let batches = new Set();
+
+document.getElementById("csvFile").addEventListener("change", function () {
+    Papa.parse(this.files[0], {
+        header: true,
+        skipEmptyLines: true,
+        complete: function (result) {
+            processCSV(result.data);
+        }
+    });
+});
+
+document.getElementById("facultySelect").addEventListener("change", () => buildFacultyTables());
+document.getElementById("batchSelect").addEventListener("change", () => buildBatchTables());
+
+function processCSV(data) {
+    facultyTT = {};
+    batchTT = {};
+    faculties.clear();
+    batches.clear();
+
+    data.forEach(row => {
+        const faculty = row["FACULTY"];
+        const batch = row["BATCH"];
+        const day = row["DAY"];
+        const session = row["SESSION"]; // FN / AN
+        const subject = row["COURSE"];
+        const room = row["ROOM"];
+
+        if (!day || !session) return;
+
+        // ----------- FACULTY WISE ------------
+        if (faculty) {
+            faculties.add(faculty);
+
+            if (!facultyTT[faculty]) facultyTT[faculty] = {};
+            if (!facultyTT[faculty][day]) facultyTT[faculty][day] = { FN: "", AN: "" };
+
+            facultyTT[faculty][day][session] = `${subject}<br>Room: ${room}`;
+        }
+
+        // ----------- BATCH WISE ------------
+        if (batch) {
+            batches.add(batch);
+
+            if (!batchTT[batch]) batchTT[batch] = {};
+            if (!batchTT[batch][day]) batchTT[batch][day] = { FN: "", AN: "" };
+
+            batchTT[batch][day][session] = `${subject}<br>Room: ${room}<br>Faculty: ${faculty}`;
+        }
+    });
+
+    populateDropdowns();
+    buildFacultyTables();
+    buildBatchTables();
+}
+
+function populateDropdowns() {
+    // Faculty dropdown
+    const facSel = document.getElementById("facultySelect");
+    facSel.innerHTML = '<option value="ALL">All Faculty</option>';
+    Array.from(faculties).sort().forEach(f => {
+        facSel.innerHTML += `<option value="${f}">${f}</option>`;
+    });
+
+    // Batch dropdown
+    const batSel = document.getElementById("batchSelect");
+    batSel.innerHTML = '<option value="ALL">All Batches</option>';
+    Array.from(batches).sort().forEach(b => {
+        batSel.innerHTML += `<option value="${b}">${b}</option>`;
+    });
+}
+
+function buildFacultyTables() {
+    const container = document.getElementById("facultyTables");
+    container.innerHTML = "";
+
+    const selected = document.getElementById("facultySelect").value;
+    const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+    for (const fac in facultyTT) {
+        if (selected !== "ALL" && selected !== fac) continue;
+
+        container.innerHTML += `<div class="title">Faculty: ${fac}</div>`;
+        let html = `<table><tr><th>DAY</th><th>FN</th><th rowspan="7">L<br>U<br>N<br>C<br>H</th><th>AN</th></tr>`;
+
+        days.forEach(day => {
+            const fn = facultyTT[fac][day]?.FN || "";
+            const an = facultyTT[fac][day]?.AN || "";
+            html += `<tr><td>${day}</td><td>${fn}</td><td>${an}</td></tr>`;
+        });
+
+        html += "</table>";
+        container.innerHTML += html;
+    }
+}
+
+function buildBatchTables() {
+    const container = document.getElementById("batchTables");
+    container.innerHTML = "";
+
+    const selected = document.getElementById("batchSelect").value;
+    const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+    for (const bat in batchTT) {
+        if (selected !== "ALL" && selected !== bat) continue;
+
+        container.innerHTML += `<div class="title">Batch: ${bat}</div>`;
+        let html = `<table><tr><th>DAY</th><th>FN</th><th rowspan="7">L<br>U<br>N<br>C<br>H</th><th>AN</th></tr>`;
+
+        days.forEach(day => {
+            const fn = batchTT[bat][day]?.FN || "";
+            const an = batchTT[bat][day]?.AN || "";
+            html += `<tr><td>${day}</td><td>${fn}</td><td>${an}</td></tr>`;
+        });
+
+        html += "</table>";
+        container.innerHTML += html;
+    }
+}
+</script>
+
+</body>
+</html>
